@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollReveal } from "@/components/animations/scroll-reveal";
 import { StaggeredReveal } from "@/components/animations/staggered-reveal";
+import { Typewriter } from "@/components/ui/typewriter";
 
 const highlights = [
   {
@@ -42,7 +43,12 @@ export function HeroSection() {
 
           <div className="space-y-6">
             <h1 className="font-display text-4xl leading-tight text-foreground sm:text-5xl lg:text-6xl">
-              {hero.title}
+              <Typewriter
+                text={hero.title}
+                speed={100}
+                startDelay={200}
+                respectReducedMotion={false}
+              />
             </h1>
             <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">
               {hero.summary}

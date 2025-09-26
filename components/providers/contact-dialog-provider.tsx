@@ -63,14 +63,16 @@ export function useContactDialog() {
   return context;
 }
 
+const createInitialFormState = () => ({
+  name: "",
+  email: "",
+  subject: "",
+  message: ""
+});
+
 function ContactDialog() {
   const context = useContext(ContactDialogContext);
-  const [formState, setFormState] = useState({
-    name: "",
-    email: "",
-    subject: "",
-    message: ""
-  });
+  const [formState, setFormState] = useState(createInitialFormState);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">(
     "idle"
   );
@@ -83,17 +85,36 @@ function ContactDialog() {
 
   const { isOpen, closeDialog } = context;
 
-  useEffect(() => {
-    if (!isOpen) {
-      setFormState({ name: "", email: "", subject: "", message: "" });
-      setStatus("idle");
-      setFeedback(null);
-      if (closeTimer.current) {
-        clearTimeout(closeTimer.current);
-        closeTimer.current = null;
-      }
+  const resetForm = useCallback(() => {
+    setFormState(createInitialFormState());
+    setStatus("idle");
+    setFeedback(null);
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
     }
-  }, [isOpen]);
+  }, []);
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }, []);
+
+  const scheduleClose = useCallback(() => {
+    clearCloseTimer();
+    closeTimer.current = window.setTimeout(() => {
+      closeDialog();
+      resetForm();
+    }, 1800);
+  }, [clearCloseTimer, closeDialog, resetForm]);
+
+  const handleBackdropClick = useCallback(() => {
+    clearCloseTimer();
+    closeDialog();
+    resetForm();
+  }, [clearCloseTimer, closeDialog, resetForm]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -115,13 +136,16 @@ function ContactDialog() {
       return;
     }
 
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const htmlElement = document.documentElement;
+    const previousOverflow = htmlElement.style.overflow;
+    htmlElement.style.overflow = "hidden";
 
     return () => {
-      document.body.style.overflow = originalOverflow;
+      htmlElement.style.overflow = previousOverflow;
+      resetForm();
+      clearCloseTimer();
     };
-  }, [isOpen]);
+  }, [isOpen, resetForm, clearCloseTimer]);
 
   const handleChange = (
     field: "name" | "email" | "subject" | "message"
@@ -153,15 +177,11 @@ function ContactDialog() {
 
       setStatus("success");
       setFeedback("Your message is on its way! I'll reply soon.");
-      setFormState({ name: "", email: "", subject: "", message: "" });
 
       if (closeTimer.current) {
         clearTimeout(closeTimer.current);
       }
-      closeTimer.current = window.setTimeout(() => {
-        closeDialog();
-        closeTimer.current = null;
-      }, 1800);
+      scheduleClose();
     } catch (error) {
       setStatus("error");
       setFeedback(
@@ -172,13 +192,7 @@ function ContactDialog() {
     }
   };
 
-  useEffect(() => {
-    return () => {
-      if (closeTimer.current) {
-        clearTimeout(closeTimer.current);
-      }
-    };
-  }, []);
+  useEffect(() => clearCloseTimer, [clearCloseTimer]);
   return (
     <AnimatePresence>
       {isOpen ? (
@@ -193,7 +207,7 @@ function ContactDialog() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={closeDialog}
+            onClick={handleBackdropClick}
           />
           <motion.div
             role="dialog"
@@ -227,7 +241,7 @@ function ContactDialog() {
                 variant="ghost"
                 size="icon"
                 aria-label="Close contact form"
-                onClick={closeDialog}
+                onClick={handleBackdropClick}
                 className="h-9 w-9 rounded-full text-lg"
               >
                 <span aria-hidden className="-mt-0.5 block leading-none">&times;</span>
